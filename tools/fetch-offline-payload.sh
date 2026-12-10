@@ -21,7 +21,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 PAYLOAD="$ROOT/payload"
 mkdir -p "$PAYLOAD/wheels" "$PAYLOAD/models/mirage" "$PAYLOAD/models/rapidocr" \
          "$PAYLOAD/models/ppocrv5" "$PAYLOAD/models/ppocrv6" "$PAYLOAD/models/nanodet" \
-         "$PAYLOAD/espeak" "$PAYLOAD/bin"
+         "$PAYLOAD/models/suxin" "$PAYLOAD/espeak" "$PAYLOAD/bin"
 
 # NOTE: file downloads use <host>/<owner>/<repo>/resolve/<rev>/<file>.
 # The "/models/" segment belongs to the API endpoint (.../api/models/...), NOT
@@ -38,7 +38,8 @@ pip download --only-binary=:all: \
   "cactus-compute==4.2.3" \
   "rapidocr-onnxruntime==1.2.3" \
   "onnxruntime==1.32.0" \
-  "opencv-python" "numpy" "shapely" "pyclipper" "Pillow"
+  "opencv-python" "numpy" "shapely" "pyclipper" "Pillow" "pypinyin" \
+  "piper-tts==1.9.0"
 
 echo "== [2/4] Mirage weights (hf-mirror, fixed revision) =="
 MIRAGE_REV="76c1e9e53381aca8fc3843c636216c96ff220122"
@@ -82,6 +83,15 @@ done
 # seesay_detect binary is cross-built by tools/build-ncnn-ocr.sh alongside OCR.
 echo "NanoDet models ready (seesay_detect binary comes from the ncnn build job)."
 
+echo "== [3d/4] suxin-light unified TTS model (hf-mirror, MIT weights) =="
+# Voice-2: single-female-voice model, int8-excldec graph (67 MB). English
+# phonemization uses espeak-ng-data from the Debian package (not bundled here).
+SUXIN_REV="main"
+for f in zh_en-suxin-light.int8-excldec.onnx zh_en-suxin-light.int8-excldec.onnx.json; do
+  curl -fL --retry 3 -o "$PAYLOAD/models/suxin/$f" \
+    "$HF_ENDPOINT/TEQUILA123/suxin-light/resolve/$SUXIN_REV/$f"
+done
+
 echo "== [4/4] espeak-ng debs (Aliyun Debian arm64) =="
 ALIYUN="https://mirrors.aliyun.com/debian/pool/main/e/espeak-ng"
 # Pinned versions from the verified install in the work log.
@@ -113,7 +123,7 @@ echo "Installing offline Python wheels..."
 # offline wheels directory -- nothing is fetched from the network.
 "$SYSTEM_PY" -m pip install --break-system-packages --no-index --find-links "$HERE/wheels" \
   cactus-compute rapidocr-onnxruntime onnxruntime opencv-python numpy \
-  shapely pyclipper Pillow
+  shapely pyclipper Pillow pypinyin piper-tts==1.9.0
 
 echo "Installing espeak-ng (GPL, kept as separate binaries)..."
 dpkg -i "$HERE"/espeak/*.deb || apt-get -f install -y
@@ -143,6 +153,15 @@ if [ -f "$HERE/bin/seesay_detect" ]; then
   echo "  seesay_detect installed; object detection now uses ncnn (7-10s -> ~0.2s)."
 else
   echo "  WARN: seesay_detect binary not in payload; pipeline will use Mirage fallback."
+fi
+
+echo "Installing Voice-2 suxin TTS model..."
+if [ -d "$HERE/models/suxin" ]; then
+  install -d -m 0755 /usr/share/seesay/models/suxin
+  cp -f "$HERE/models/suxin"/* /usr/share/seesay/models/suxin/
+  echo "  suxin-light installed; unified female voice active."
+else
+  echo "  WARN: suxin model not in payload; TTS falls back to espeak."
 fi
 
 echo "Legacy model weights are read in-place from $HERE/models (no per-user cache)."
