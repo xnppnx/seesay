@@ -72,10 +72,6 @@ cmake --build --preset linux-x86-64
 - Network: no
 - Recording: no
 
-## Voice
-
-SeeSay speaks with a single, consistent female voice powered by suxin-light (offline, on-device). Fixed prompts are pre-recorded with the same voice; dynamic sentences are synthesized by a resident TTS service. Set `tts_engine=espeak` in `/etc/seesay.conf` (or `SEESAY_TTS=espeak`) to fall back to the legacy espeak-ng voice.
-
 ## License
 
-SeeSay application code is Apache-2.0. Bundled open-source components keep their own licenses. The suxin-light model and inference code are MIT. The speech engines (espeak-ng / piper phonemizer, GPL-3.0) are invoked inside a separate resident TTS process and never linked into the application; the application itself contains no GPL code.
+SeeSay application code is Apache-2.0. Bundled open-source components keep their own licenses. The speech engine (espeak-ng, GPL-3.0) is invoked as a separate command-line process and is never linked into the application.

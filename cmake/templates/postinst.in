@@ -20,7 +20,7 @@ if [ "$1" = "configure" ] && [ -d "$WHEELS" ]; then
         "$SYSTEM_PY" -m pip install --break-system-packages --no-index \
             --find-links "$WHEELS" \
             cactus-compute rapidocr-onnxruntime onnxruntime opencv-python \
-            numpy shapely pyclipper Pillow pypinyin piper-tts==1.9.0 || \
+            numpy shapely pyclipper Pillow || \
             echo "SeeSay: wheel install had issues; run payload/install.sh manually" >&2
     fi
 
@@ -47,15 +47,6 @@ if [ "$1" = "configure" ] && [ -d "$WHEELS" ]; then
         if [ -d "$PAYLOAD/models/nanodet" ]; then
             cp -f "$PAYLOAD/models/nanodet"/* /usr/share/seesay/models/
         fi
-    fi
-
-    # Voice-2: install the suxin-light unified TTS model (female voice).
-    # Read in-place; the resident server loads it once. espeak-ng-data is a
-    # Debian dependency installed by apt (no GPL data bundled in the deb).
-    if [ -d "$PAYLOAD/models/suxin" ]; then
-        echo "SeeSay: installing suxin TTS model..."
-        mkdir -p /usr/share/seesay/models/suxin
-        cp -f "$PAYLOAD/models/suxin"/* /usr/share/seesay/models/suxin/
     fi
 fi
 

@@ -22,7 +22,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 RUNTIME_DIR = Path(__file__).resolve().parent
@@ -190,83 +189,9 @@ def set_status(value: str) -> None:
         pass
 
 
-TTS_SPEAK = RUNTIME_DIR / "seesay_tts_speak.py"
-TTS_SOCKET = Path(os.environ.get("SEESAY_TTS_SOCKET", str(DATA_DIR / "tts.sock")))
-
-
-def _tts_enabled() -> bool:
-    """Voice-2: suxin by default; SEESAY_TTS=espeak keeps the legacy path."""
-    sel = os.environ.get("SEESAY_TTS")
-    if not sel:
-        try:
-            for line in Path("/etc/seesay.conf").read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if line.startswith("tts_engine="):
-                    sel = line.split("=", 1)[1].strip()
-                    break
-        except OSError:
-            pass
-    return (sel or "suxin").strip().lower() != "espeak"
-
-
-def _ensure_tts_server() -> bool:
-    """Start the resident suxin server if its socket is not answering yet."""
-    if not TTS_SOCKET.exists():
-        try:
-            # Detached so the server outlives this short-lived client process.
-            subprocess.Popen(
-                [PY, str(TTS_SPEAK), "--server"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        except Exception as exc:  # noqa: BLE001
-            print(f"[pipeline] failed to start TTS server: {exc}", file=sys.stderr)
-            return False
-        # Wait for the server to load the model (~15s on A53) and bind socket.
-        for _ in range(90):
-            if TTS_SOCKET.exists():
-                return True
-            time.sleep(0.5)
-        print("[pipeline] TTS server did not become ready", file=sys.stderr)
-        return False
-    return True
-
-
-def _warmup_tts_server() -> None:
-    """Fire-and-forget: start the resident TTS server early so its ~15s model
-    load overlaps with camera/OCR work. No waiting, never blocks the pipeline."""
-    if not _tts_enabled() or not TTS_SPEAK.is_file() or TTS_SOCKET.exists():
-        return
-    try:
-        subprocess.Popen(
-            [PY, str(TTS_SPEAK), "--server"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-    except Exception as exc:  # noqa: BLE001
-        print(f"[pipeline] TTS warmup failed: {exc}", file=sys.stderr)
-
-
-def _speak_via_suxin(text: str, voice: str) -> bool:
-    """Try unified suxin TTS. Returns True if spoken; False -> caller falls back."""
-    if not _tts_enabled() or not TTS_SPEAK.is_file():
-        return False
-    if not _ensure_tts_server():
-        return False
-    try:
-        rc = subprocess.run(
-            [PY, str(TTS_SPEAK), text, voice],
-            timeout=70, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        ).returncode
-        return rc == 0
-    except Exception as exc:  # noqa: BLE001
-        print(f"[pipeline] suxin speak failed: {exc}", file=sys.stderr)
-        return False
-
-
 def speak(text: str, voice: str = "en") -> None:
     """Play one line. Fixed prompts use pre-recorded WAV (async, 0 delay);
-    dynamic sentences use unified suxin TTS (blocking), falling back to espeak.
+    dynamic sentences use espeak-ng (blocking, so the announcement finishes).
     """
     # Never allow two sounds at once: stop the previous prompt first.
     _stop_active_prompt()
@@ -278,7 +203,6 @@ def speak(text: str, voice: str = "en") -> None:
 
     # Stage-3 fast path: fixed prompt with a bundled WAV -> play asynchronously.
     # Do NOT wait: recognition must continue while the prompt is being spoken.
-    # Voice-2: the bundled WAVs were re-recorded with the suxin female voice.
     wav_name = PREREC_MAP.get(text)
     if PREREC_ENABLED and wav_name:
         wav_path = Path(AUDIO_DIR) / wav_name
@@ -287,17 +211,11 @@ def speak(text: str, voice: str = "en") -> None:
             played = _play_wav_async(str(wav_path))
             if played is not None:
                 _active_prompt_proc = played
-                return  # fire-and-forget: no TTS, no blocking
+                return  # fire-and-forget: no espeak, no blocking
             print("[pipeline] no audio player worked, using espeak", file=sys.stderr)
-        # WAV missing / no player -> fall back to TTS so the user still hears it.
+        # WAV missing / no player -> fall back to espeak so the user still hears it.
 
-    # Voice-2 default path: unified suxin TTS (resident server + short client).
-    # The server is started lazily on first use; every client call is blocking
-    # so the announcement finishes. Any failure -> fall back to legacy espeak.
-    if _speak_via_suxin(text, voice):
-        return
-
-    # Fallback: espeak-ng synthesizes + plays (separate process, blocking).
+    # Default path: espeak-ng synthesizes + plays (separate process, blocking).
     try:
         subprocess.run([PY, str(RUNTIME_DIR / "seesay_speak.py"), text, voice],
                        timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -596,10 +514,6 @@ def main() -> int:
         return 0
 
     set_status("SHOOTING")
-    # Voice-2: start the resident TTS server now (non-blocking). Its ~15s model
-    # load overlaps with camera + OCR + detection, so the final announcement
-    # does not stall waiting for a cold start.
-    _warmup_tts_server()
     speak("Taking photo.")
     ok, detail = capture()
     if not ok:
