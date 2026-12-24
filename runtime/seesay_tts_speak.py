@@ -43,7 +43,7 @@ import paradee_native  # noqa: E402
 PARADEE_DIR = Path(os.environ.get("SEESAY_PARADEE_DIR", "/usr/share/seesay/paradee"))
 MODEL_PATH = Path(os.environ.get("SEESAY_PARADEE_MODEL", str(PARADEE_DIR / "paradee_v12.p8m")))
 G2P_PATH = Path(os.environ.get("SEESAY_PARADEE_G2P", str(PARADEE_DIR / "paradee_g2p.bin")))
-PORT_FILE = Path(os.environ.get("SEESAY_TTS_PORT_FILE", ""))
+PORT_FILE = os.environ.get("SEESAY_TTS_PORT_FILE", "")
 TIMEOUT = float(os.environ.get("SEESAY_TTS_TIMEOUT", "20"))
 START_TIMEOUT = 3.0
 
