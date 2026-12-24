@@ -72,9 +72,37 @@ STATUS_PATH = os.environ.get("SEESAY_STATUS", str(DATA_DIR / "status.txt"))
 SPEECH_PATH = os.environ.get("SEESAY_LAST_SPEECH", str(DATA_DIR / "last_speech.txt"))
 
 # Stage-3: fixed prompts use pre-recorded WAVs played asynchronously (0 delay,
-# no espeak cold start, no blocking of the recognition flow). Dynamic result
-# sentences still go through espeak-ng as a separate process (GPL isolation).
-# Set SEESAY_AUDIO_PREREC=0 to force all speech through espeak (fallback).
+# no espeak cold start, no blocking of the recognition flow).
+# Voice-2 (project book 8.9.2c): fixed prompt WAVs are Paradee female voice,
+# and dynamic sentences go through the resident Paradee-zh v2.0.0 server when
+# SEESAY_TTS=paradee. Default stays "espeak" until the aarch64 libparadee_ffi.so
+# is built and accepted on device; any Voice-2 failure falls back to espeak.
+def _tts_engine() -> str:
+    """Resolve TTS engine: SEESAY_TTS env > user config > shipped default (espeak).
+
+    User config follows the CardputerZero guideline ("$HOME/.config/YourApp/"):
+    $XDG_CONFIG_HOME/seesay/seesay.conf or ~/.config/seesay/seesay.conf, with
+    `tts_engine=paradee`. /etc/seesay.conf stays the read-only shipped default.
+    """
+    env = os.environ.get("SEESAY_TTS")
+    if env:
+        return env.strip().lower()
+    cfg_home = os.environ.get("XDG_CONFIG_HOME")
+    home = os.environ.get("HOME") or str(Path.home())
+    cfg_path = (Path(cfg_home) if cfg_home else Path(home) / ".config") / "seesay" / "seesay.conf"
+    try:
+        for line in cfg_path.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip().lower() == "tts_engine":
+                return value.strip().strip('"').strip("'").lower()
+    except OSError:
+        pass
+    return "espeak"
+
+
+VOICE2_ENABLED = _tts_engine() == "paradee"
+VOICE2_SCRIPT = RUNTIME_DIR / "seesay_tts_speak.py"
+# Set SEESAY_AUDIO_PREREC=0 to force all speech through the dynamic TTS path.
 AUDIO_DIR = os.environ.get("SEESAY_AUDIO_DIR", "/usr/share/seesay/audio")
 PREREC_ENABLED = os.environ.get("SEESAY_AUDIO_PREREC", "1") != "0"
 # Exact fixed phrases (project book 4.1) -> bundled WAV filename.
@@ -214,6 +242,23 @@ def speak(text: str, voice: str = "en") -> None:
                 return  # fire-and-forget: no espeak, no blocking
             print("[pipeline] no audio player worked, using espeak", file=sys.stderr)
         # WAV missing / no player -> fall back to espeak so the user still hears it.
+
+    # Dynamic sentence: Voice-2 resident Paradee server when enabled; any
+    # failure (missing aarch64 .so, synth error) falls back to the legacy
+    # espeak-ng independent process so the user is never left silent.
+    if VOICE2_ENABLED:
+        try:
+            r = subprocess.run([PY, str(VOICE2_SCRIPT), text,
+                                "zh" if has_cjk(text) else "en"],
+                               timeout=60, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE)
+            if r.returncode == 0:
+                return
+            print(f"[pipeline] paradee failed, falling back to espeak: "
+                  f"{r.stderr.decode('utf-8', 'replace').strip()}", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[pipeline] paradee unavailable, falling back to espeak: {exc}",
+                  file=sys.stderr)
 
     # Default path: espeak-ng synthesizes + plays (separate process, blocking).
     try:

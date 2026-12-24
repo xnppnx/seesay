@@ -54,6 +54,22 @@ jobs:
       - name: Build seesay_ocr (C++ OCR subprocess)
         run: bash tools/build-ncnn-ocr.sh
 
+      # ---- Voice-2: cross-build Paradee-zh v2.0.0 native C ABI for A53 ----
+      - name: Cross-build Paradee-zh v2.0.0 FFI (aarch64)
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            https://codeload.github.com/green-dalii/paradee-zh/tar.gz/refs/tags/v2.0.0 \
+            -o "$RUNNER_TEMP/paradee-zh-v2.0.0.tar.gz"
+          mkdir -p "$RUNNER_TEMP/paradee-src"
+          tar xzf "$RUNNER_TEMP/paradee-zh-v2.0.0.tar.gz" -C "$RUNNER_TEMP/paradee-src"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain stable \
+                --target aarch64-unknown-linux-gnu --no-modify-path
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustc --version
+          PARADEE_SRC_DIR="$RUNNER_TEMP/paradee-src/paradee-zh-2.0.0" \
+            bash tools/build-paradee-ffi.sh
+
       - name: Configure, build and package
         run: cmake --workflow --preset cp0-cross-package
 
