@@ -4,15 +4,19 @@
 
 SeeSay is a completely offline AI visual assistant for blind and low-vision users. Press one button, take a photo, and hear what is in front of you plus any text you are facing. No account, no internet, no recording.
 
-> Status: Phase 1 (development-device voice loop). The device is a development prototype; the long-term target is a wearable assistant such as smart glasses.
+> Status: 1.1.0 (Voice-2 unified female speech). The device is a development prototype; the long-term target is a wearable assistant such as smart glasses.
 
 ## How it works
 
 1. Press **SPACE** to take a photo.
 2. A small on-device vision model describes the scene; an OCR model reads any text.
-3. Text is spoken aloud through the speaker.
+3. Text is spoken aloud through the speaker in a consistent, natural female voice (especially natural Chinese speech).
 
 Everything runs locally. The app never connects to the network.
+
+Speech uses a resident Paradee-zh v2.0.0 server by default. To fall back to the
+legacy espeak-ng voice, set `tts_engine=espeak` in `~/.config/seesay/seesay.conf`
+or `SEESAY_TTS=espeak`.
 
 ## Keys
 
@@ -43,7 +47,7 @@ Device packages are built in the cloud and downloaded from the GitHub Actions ar
 ```sh
 # On GitHub Actions (push to main/master, or manual dispatch):
 cmake --workflow --preset cp0-cross-package
-# Deb output: dist/SeeSay_<version>_rev1_arm64.deb
+# Deb output: dist/seesay_<version>_rev1_arm64.deb
 ```
 
 Desktop emulator (requires vcpkg dependencies):
@@ -61,7 +65,7 @@ cmake --build --preset linux-x86-64
 | Package name | seesay |
 | Binary name | seesay |
 | Share code | SEES |
-| Version | 0.1.0 (development; first store release will be 1.0.0) |
+| Version | 1.1.0 |
 | Author | xnppnx |
 | License | Apache-2.0 |
 

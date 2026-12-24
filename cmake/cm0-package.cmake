@@ -63,7 +63,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/audio/"
 # Voice-2 (project book 8.9.2c): Paradee-zh v2.0.0 offline weights.
 # libparadee_ffi.so (aarch64) is produced by tools/build-paradee-ffi.sh and
 # placed here or in payload/bin/ before packaging; without it, the runtime
-# stays on the espeak-ng fallback (SEESAY_TTS default is "espeak").
+# falls back to the legacy espeak-ng independent process (never silent).
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/paradee/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/${APP_NAME}/paradee"
     PATTERN ".DS_Store" EXCLUDE

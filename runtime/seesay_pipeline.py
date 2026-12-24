@@ -74,15 +74,16 @@ SPEECH_PATH = os.environ.get("SEESAY_LAST_SPEECH", str(DATA_DIR / "last_speech.t
 # Stage-3: fixed prompts use pre-recorded WAVs played asynchronously (0 delay,
 # no espeak cold start, no blocking of the recognition flow).
 # Voice-2 (project book 8.9.2c): fixed prompt WAVs are Paradee female voice,
-# and dynamic sentences go through the resident Paradee-zh v2.0.0 server when
-# SEESAY_TTS=paradee. Default stays "espeak" until the aarch64 libparadee_ffi.so
-# is built and accepted on device; any Voice-2 failure falls back to espeak.
+# and dynamic sentences go through the resident Paradee-zh v2.0.0 server by
+# default since 1.1.0. Any Voice-2 failure falls back to espeak-ng so the user
+# is never left silent; SEESAY_TTS=espeak or tts_engine=espeak restores the
+# legacy voice explicitly.
 def _tts_engine() -> str:
-    """Resolve TTS engine: SEESAY_TTS env > user config > shipped default (espeak).
+    """Resolve TTS engine: SEESAY_TTS env > user config > shipped default (paradee).
 
     User config follows the CardputerZero guideline ("$HOME/.config/YourApp/"):
     $XDG_CONFIG_HOME/seesay/seesay.conf or ~/.config/seesay/seesay.conf, with
-    `tts_engine=paradee`. /etc/seesay.conf stays the read-only shipped default.
+    `tts_engine=paradee|espeak`. /etc/seesay.conf stays the read-only shipped default.
     """
     env = os.environ.get("SEESAY_TTS")
     if env:
@@ -97,7 +98,7 @@ def _tts_engine() -> str:
                 return value.strip().strip('"').strip("'").lower()
     except OSError:
         pass
-    return "espeak"
+    return "paradee"
 
 
 VOICE2_ENABLED = _tts_engine() == "paradee"
@@ -219,7 +220,8 @@ def set_status(value: str) -> None:
 
 def speak(text: str, voice: str = "en") -> None:
     """Play one line. Fixed prompts use pre-recorded WAV (async, 0 delay);
-    dynamic sentences use espeak-ng (blocking, so the announcement finishes).
+    dynamic sentences use the resident Paradee female voice (blocking, so the
+    announcement finishes), falling back to espeak-ng if Voice-2 fails.
     """
     # Never allow two sounds at once: stop the previous prompt first.
     _stop_active_prompt()
