@@ -17,7 +17,12 @@ Third-party components bundled at build time keep their own licenses:
   - Cactus / Mirage model        Apache-2.0
   - RapidOCR + PaddleOCR models  Apache-2.0
   - onnxruntime                  MIT
-  - espeak-ng (separate process) GPL-3.0-or-later
+  - Paradee-zh v2.0.0            Apache-2.0 (native Rust runtime, G2P tables,
+                                 paradee_v12.p8m weights, paradee_native.py;
+                                 weights distilled from Kokoro-82M-v1.1-zh,
+                                 Apache-2.0; github.com/green-dalii/paradee-zh)
+  - espeak-ng (separate process) GPL-3.0-or-later (Voice-2 fallback only)
 
 espeak-ng is invoked only as an independent command-line process and is never
-linked into the application binary.
+linked into the application binary. Paradee-zh is Apache-2.0 and runs in its own
+resident server process (runtime/seesay_tts_speak.py).

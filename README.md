@@ -74,4 +74,4 @@ cmake --build --preset linux-x86-64
 
 ## License
 
-SeeSay application code is Apache-2.0. Bundled open-source components keep their own licenses. The speech engine (espeak-ng, GPL-3.0) is invoked as a separate command-line process and is never linked into the application.
+SeeSay application code is Apache-2.0. Bundled open-source components keep their own licenses. The Voice-2 speech engine (Paradee-zh v2.0.0, Apache-2.0) runs as a resident independent server process; the espeak-ng fallback (GPL-3.0) is invoked only as a separate command-line process and is never linked into the application.
